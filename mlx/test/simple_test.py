@@ -1,4 +1,4 @@
-from mlx import Mlx
+from ..mlx import Mlx
 
 
 def mymouse(button, x, y, mystuff):

@@ -217,6 +217,30 @@ class Mlx:
 
     # Misc.
 
+        height = c_uint()
+        self.mlx_func.mlx_png_file_to_image.argtypes = [
+            c_void_p,
+            c_char_p,
+            c_void_p,
+            c_void_p,
+        ]
+        self.mlx_func.mlx_png_file_to_image.restype = c_void_p
+        img = self.mlx_func.mlx_png_file_to_image(
+            mlx_ptr, filename.encode("utf8"), byref(width), byref(height)
+        )
+        if img is not None:
+            self._img_height[str(img)] = height.value
+        return (img, width.value, height.value)
+
+    # not really usefull in Python context
+    # void	*mlx_xpm_to_image(void *mlx_ptr, const char **xpm_data,
+    # 			  unsigned int *width, unsigned int *height);
+
+    def mlx_mouse_hide(self, mlx_ptr):
+        self.mlx_func.mlx_mouse_hide.argtypes = [c_void_p]
+        self.mlx_func.mlx_mouse_hide.restype = c_int
+        return self.mlx_func.mlx_mouse_hide(mlx_ptr)
+
     def mlx_string_put(self, mlx_ptr, win_ptr, x, y, color, string):
         self.mlx_func.mlx_string_put.argtypes = [
             c_void_p,
@@ -252,30 +276,6 @@ class Mlx:
     # API break, returns tuple
     def mlx_png_file_to_image(self, mlx_ptr, filename):
         width = c_uint()
-        height = c_uint()
-        self.mlx_func.mlx_png_file_to_image.argtypes = [
-            c_void_p,
-            c_char_p,
-            c_void_p,
-            c_void_p,
-        ]
-        self.mlx_func.mlx_png_file_to_image.restype = c_void_p
-        img = self.mlx_func.mlx_png_file_to_image(
-            mlx_ptr, filename.encode("utf8"), byref(width), byref(height)
-        )
-        if img is not None:
-            self._img_height[str(img)] = height.value
-        return (img, width.value, height.value)
-
-    # not really usefull in Python context
-    # void	*mlx_xpm_to_image(void *mlx_ptr, const char **xpm_data,
-    # 			  unsigned int *width, unsigned int *height);
-
-    def mlx_mouse_hide(self, mlx_ptr):
-        self.mlx_func.mlx_mouse_hide.argtypes = [c_void_p]
-        self.mlx_func.mlx_mouse_hide.restype = c_int
-        return self.mlx_func.mlx_mouse_hide(mlx_ptr)
-
     def mlx_mouse_show(self, mlx_ptr):
         self.mlx_func.mlx_mouse_show.argtypes = [c_void_p]
         self.mlx_func.mlx_mouse_show.restype = c_int

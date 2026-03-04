@@ -3,6 +3,7 @@ import random
 from typing import List, Tuple, Optional
 from collections import deque
 sys.setrecursionlimit(100000)
+import visual
 
 def parse_config(config_str: str) -> dict:
     config = {}
@@ -182,3 +183,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    visual.main()
