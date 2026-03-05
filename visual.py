@@ -9,7 +9,6 @@ the event loop. Key 1 regenerates the maze, 2 toggles the path,
 
 from draw import load_background_image, clear_screen, draw_maze, \
     draw_path_animated, draw_control_panel, fill_rect
-import sys
 from collections import deque
 
 from mlx import Mlx
@@ -17,6 +16,10 @@ from mlx import Mlx
 import parse
 from static import CELL_SIZE, WALL_THICKNESS, CONTROL_PANEL_HEIGHT, \
     COLOR_WALL, COLOR_ENTRY, COLOR_EXIT
+from a_maze_ing import main as generate_new
+from config_parser import parse_config
+
+config = parse_config("config.txt")
 
 
 def read_maze_file(filepath):
@@ -88,34 +91,6 @@ def compute_row_order(maze_hex):
     return order
 
 
-def regen():
-    """
-    Generate a new maze by calling the a_maze_ing generator with MAZE_CONFIG.
-    Reads the resulting maze file and returns (maze_hex, entry, exit, path).
-    Returns None if the generator fails for any reason.
-    """
-    MAZE_CONFIG = sys.argv[1] if len(sys.argv) > 1 else "config.txt"
-    print(f"[REGEN] generating from {MAZE_CONFIG}")
-    try:
-        import a_maze_ing as gen
-        with open(MAZE_CONFIG, "r") as f:
-            config = gen.parse_config(f.read())
-        maze = gen.MazeGenerator(
-            width=config["WIDTH"],
-            height=config["HEIGHT"],
-            entry=config["ENTRY"],
-            exit=config["EXIT"],
-        )
-        maze.generate()
-        maze.write_to_file(config["OUTPUT_FILE"])
-        maze_hex, entry, exit, path = read_maze_file(config["OUTPUT_FILE"])
-        print(f"[REGEN] done — {len(maze_hex)} rows, {len(path)} steps")
-        return maze_hex, entry, exit, path
-    except Exception as e:
-        print(f"[REGEN] failed: {e}")
-        return None
-
-
 def main():
     """
     Initialize the visualizer, open the MLX window, and start the event loop.
@@ -124,7 +99,7 @@ def main():
     closure.
     """
     try:
-        maze_hex, entry, exit, path = read_maze_file("maze.txt")
+        maze_hex, entry, exit, path = read_maze_file(config.output_file)
     except Exception as e:
         print(f"ERROR: {e}")
         return
@@ -164,6 +139,8 @@ def main():
 
     total_w = maze_w
     total_h = maze_h + CONTROL_PANEL_HEIGHT
+    if maze_w < 420:
+        total_w = 419
 
     win_ptr = mlx.mlx_new_window(mlx_ptr, total_w, total_h, "A-Maze-ing")
     img_ptr = mlx.mlx_new_image(mlx_ptr, total_w, total_h)
@@ -233,9 +210,8 @@ def main():
         mlx_i, mlx_p, win, img, w, h, mh = param
 
         if key == ord("1"):
-            result = regen()
-            if result is None:
-                return 0
+            generate_new()
+            result = read_maze_file(config.output_file)
             new_hex, new_entry, new_exit, new_path = result
 
             new_cols = max(len(line) for line in new_hex)
@@ -252,7 +228,7 @@ def main():
                 S["order"] = compute_reveal_order(
                     new_hex, new_entry)
             else:
-                compute_row_order(new_hex)
+                S["order"] = compute_row_order(new_hex)
             S["tc"] = len(S["order"])
             S["bg_pixels"] = new_bg_pixels
             S["bg_w"] = new_bg_w
@@ -280,10 +256,9 @@ def main():
                 draw_control_panel(mlx_i, mlx_p, win, mh, S["anim_mode"])
 
         elif key == ord("3"):
-            colors = [0x00FF00, 0xFFFF00, 0xFF00FF, 0x00FFFF, 0xFFFFFF]
-            idx = colors.index(
-                S["wall_color"]) if S["wall_color"] in colors else 0
-            S["wall_color"] = colors[(idx + 1) % len(colors)]
+            colors = [0x662E08, 0x08662A, 0x705904, 0x1090C7, 0x067328]
+            S["wall_color"] = colors[(colors.index(S["wall_color"]) + 1)
+                                     % len(colors)]
             draw_maze(mlx_i, mlx_p, img, w, h, mh, S["wall_color"],
                       S["order"], S["maze_hex"], S["entry"], S["exit"],
                       S["bg_pixels"], S["bg_w"], S["bg_h"])
@@ -323,8 +298,14 @@ def main():
             mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
         return 0
 
+    def on_close(param):
+        """Exit cleanly when the user clicks the window X button."""
+        mlx_i, mlx_p, *_ = param
+        mlx_i.mlx_loop_exit(mlx_p)
+
     mlx.mlx_key_hook(win_ptr, on_key, hook_args)
     mlx.mlx_loop_hook(mlx_ptr, on_loop, hook_args)
+    mlx.mlx_hook(win_ptr, 33, 0, on_close, hook_args)
     mlx.mlx_loop(mlx_ptr)
 
     mlx.mlx_destroy_image(mlx_ptr, img_ptr)

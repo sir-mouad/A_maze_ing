@@ -1,26 +1,29 @@
-PYTHON  = python3
-MAIN    = a_maze_ing.py
-CONFIG  = config.txt
-
+.PHONY: install run debug clean lint lint-strict build
 
 install:
-	pip install -r requirements.txt
+# 	pip install -e ".[dev]" --break-system-packages 
+	pip install pillow
 
 run:
-	$(PYTHON) $(MAIN) $(CONFIG)
+	python3 a_maze_ing.py config.txt
 
 debug:
-	$(PYTHON) -m pdb $(MAIN) $(CONFIG)
+	python3 -m pdb a_maze_ing.py config.txt
 
 clean:
-	rm -rf __pycache__ .mypy_cache *.pyc
+	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null; true
+	find . -name "*.pyc" -delete 2>/dev/null; true
+	rm -rf .mypy_cache dist build *.egg-info
 
 lint:
-	flake8 .
-	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	flake8 . --exclude ./mlx
+	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports \\
+	       --disallow-untyped-defs --check-untyped-defs --exclude ./mlx
 
 lint-strict:
-	flake8 .
-	mypy . --strict
+	flake8 . --exclude ./mlx
+	mypy . --strict --exclude ./mlx
 
-.PHONY: install run debug clean lint lint-strict
+build:
+	pip install build --break-system-packages
+	python3 -m build

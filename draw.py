@@ -4,7 +4,7 @@ draw.py
 All rendering functions for the maze visualizer.
 Handles background loading and drawing, pixel primitives, maze cell rendering,
 animated path drawing, and the control panel label.
-All functions are intended for use by main.py.
+All functions are intended for use by visual.py.
 """
 
 from PIL import Image
@@ -39,6 +39,10 @@ def load_background_image(maze_w, maze_h):
             print("[BG] image too small — no background")
             return None, 0, 0
 
+        if maze_w < 420:
+            print("Maze too small for image display")
+            return None, 0, 0
+
         img = img.crop((0, 0, maze_w, maze_h))
         pixels = list(img.getdata())
         return pixels, maze_w, maze_h
@@ -65,17 +69,16 @@ def fill_rect(img_data, x, y, w, h, color, bpp, sl, iw, ih):
     Fill a rectangle of size w x h starting at (x, y) with the given color.
     Automatically clamps to the image bounds so no out-of-range writes occur.
     """
-    for dy in range(max(0, -y), min(h, ih - y)):
-        for dx in range(max(0, -x), min(w, iw - x)):
+    for dy in range(h):
+        for dx in range(w):
             put_pixel(img_data, x + dx, y + dy, color, bpp, sl)
 
 
 def draw_background(img_data, w, h, bpp, sl, bg_pixels, bg_w, bg_h):
     """
-    Paint the background of the maze area according to BG_STYLE in config.
-    The bg_pixels, bg_w, and bg_h parameters come directly from load_background
-    _image and are passed in explicitly so no module-level state is needed.
-    Supports image crop, gradient, starfield, grid, and solid color modes.
+    Paint the maze background using BG_STYLE.
+    Supports: image (with crop), or solid color fill.
+    bg_pixels/bg_w/bg_h come from load_background_image.
     """
     if BG_STYLE == "image" and bg_pixels:
         for y in range(h):
@@ -110,7 +113,8 @@ def draw_cell(img_data, x, y, maze_hex, wall_color, bpp, sl, iw, ih):
     v = int(maze_hex[y][x], 16)
     bits = [(v >> i) & 1 for i in range(4)]
     cx, cy = x * CELL_SIZE, y * CELL_SIZE
-    if bits == [1, 1, 1, 1]:
+
+    if bits == [1, 1, 1, 1] and iw < 420:
         fill_rect(img_data, cx, cy, CELL_SIZE, CELL_SIZE,
                   COLOR_BLOCK_42, bpp, sl, iw, ih)
     if bits[0]:
@@ -145,8 +149,6 @@ def draw_maze(mlx, mlx_ptr, img_ptr, w, h, maze_h, wall_color,
     for y in range(maze_h, h):
         for x in range(w):
             put_pixel(img_data, x, y, COLOR_PANEL_BG, bpp, sl)
-    for x in range(w):
-        put_pixel(img_data, x, maze_h, COLOR_TEXT, bpp, sl)
 
     limit = max_cells if max_cells is not None else len(reveal_order)
     for i in range(min(limit, len(reveal_order))):

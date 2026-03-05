@@ -1,6 +1,13 @@
-WIDTH=20
-HEIGHT=20
-ENTRY=1,1
-EXIT=19,14
+# A-Maze-ing default configuration
+# All mandatory keys must be present.
+
+WIDTH=77
+HEIGHT=51
+ENTRY=0,0
+EXIT=9,1
 OUTPUT_FILE=maze.txt
 PERFECT=False
+
+# Optional keys:
+# SEED=30
+ALGORITHM=backtracker
