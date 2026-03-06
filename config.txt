@@ -1,13 +1,15 @@
 # A-Maze-ing default configuration
 # All mandatory keys must be present.
 
-WIDTH=77
-HEIGHT=51
+WIDTH=24
+HEIGHT=24
 ENTRY=0,0
-EXIT=9,1
+EXIT=23,23
 OUTPUT_FILE=maze.txt
-PERFECT=False
+PERFECT=True
+# Possible algos (dfs / prim / kruskal)
+ALGORITHM=dfs
 
 # Optional keys:
-# SEED=30
-ALGORITHM=backtracker
+# SEED=42
+

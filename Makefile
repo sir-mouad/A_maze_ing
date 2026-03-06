@@ -1,11 +1,12 @@
 .PHONY: install run debug clean lint lint-strict build
 
-install:
-# 	pip install -e ".[dev]" --break-system-packages 
-	pip install pillow
-
 run:
 	python3 a_maze_ing.py config.txt
+
+install:
+	pip install pillow
+
+
 
 debug:
 	python3 -m pdb a_maze_ing.py config.txt
@@ -17,12 +18,12 @@ clean:
 
 lint:
 	flake8 . --exclude ./mlx
-	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports \\
+	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports \
 	       --disallow-untyped-defs --check-untyped-defs --exclude ./mlx
 
 lint-strict:
 	flake8 . --exclude ./mlx
-	mypy . --strict --exclude ./mlx
+	mypy . --strict
 
 build:
 	pip install build --break-system-packages

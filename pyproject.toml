@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "mazegen"
@@ -26,4 +26,4 @@ disallow_untyped_defs = true
 
 [tool.flake8]
 max-line-length = 100
-exclude = [".git", "__pycache__", "dist", "build"]
+exclude = [".git", "__pycache__", "dist", "build", "mlx"]

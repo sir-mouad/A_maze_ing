@@ -1,51 +1,118 @@
 """
-main.py
+Maze visualizer entry point.
 
-Entry point for the maze visualizer.
-Reads maze.txt, builds animation state, opens the MLX window, and runs
-the event loop. Key 1 regenerates the maze, 2 toggles the path,
-3 cycles wall colors, and 4 or Escape quits.
+This module loads the maze file, initializes the animation state,
+creates the MLX window, and runs the main event loop.
+
+Controls:
+    1: Regenerate the maze.
+    2: Toggle path visibility.
+    3: Cycle wall colors.
+    4 or Escape: Quit the application.
 """
-
 from draw import load_background_image, clear_screen, draw_maze, \
     draw_path_animated, draw_control_panel, fill_rect
 from collections import deque
-
-from mlx import Mlx
+import sys
+try:
+    from mlx import Mlx
+except ModuleNotFoundError:
+    print("Error: make sure you install mlx 'from Mo3askar Rachid Taoussi'"
+          "or from the correction sheet")
+    sys.exit(1)
 
 import parse
 from static import CELL_SIZE, WALL_THICKNESS, CONTROL_PANEL_HEIGHT, \
-    COLOR_WALL, COLOR_ENTRY, COLOR_EXIT
+    COLOR_WALL, COLOR_ENTRY, COLOR_EXIT, BG_IMAGES, BG_IMAGE_PATH
 from a_maze_ing import main as generate_new
 from config_parser import parse_config
+from typing import TypedDict, List, Any, cast, Tuple
+
+
+class MazeState(TypedDict):
+    maze_hex: List[str]
+    entry: Tuple[int, int]
+    exit: Tuple[int, int]
+    path: str
+    order: List[Tuple[int, int]]
+    bg_pixels: List[Tuple[int, int, int]] | None
+    bg_w: int
+    bg_h: int
+    maze_animating: bool
+    maze_progress: float
+    maze_speed: float
+    path_animating: bool
+    path_progress: float
+    path_speed: float
+    show_path: bool
+    wall_color: int
+    anim_mode: int
+    tc: int
+    bg_index: int
+
 
 config = parse_config("config.txt")
 
 
-def read_maze_file(filepath):
+def read_maze_file(
+        filepath: str
+) -> tuple[list[str],
+           tuple[int, int],
+           tuple[int, int],
+           str]:
     """
     Read and parse a maze file from disk.
-    Returns a tuple of (maze_hex, entry, exit, path).
-    Raises an exception if the file is missing or malformed.
+
+    The file must contain the maze encoded as hexadecimal rows,
+    followed by a blank line and metadata containing the entry,
+    exit, and solution path.
+
+    Args:
+        filepath: Path to the maze file.
+
+    Returns:
+        tuple[list[str], tuple[int, int], tuple[int, int], str]:
+            A tuple containing:
+            - maze_hex: List of hex-encoded maze rows.
+            - entry: Entry cell coordinates (x, y).
+            - exit: Exit cell coordinates (x, y).
+            - path: Encoded solution path string.
+
+    Raises:
+        Exception: If the file cannot be read or is malformed.
     """
     with open(filepath, "r") as f:
         content = f.read()
     parts = content.strip().split("\n\n")
     maze_hex = [line.strip() for line in parts[0].splitlines()]
     meta = parts[1].splitlines()
-    entry = tuple(map(int, meta[0].strip("()").split(",")))
-    exit = tuple(map(int, meta[1].strip("()").split(",")))
+    entry = cast(Tuple[int, int], tuple(
+        map(int, meta[0].strip("()").split(","))))
+    exit = cast(Tuple[int, int], tuple(
+        map(int, meta[1].strip("()").split(","))))
     path = meta[2].strip()
     return maze_hex, entry, exit, path
 
 
-def compute_reveal_order(maze_hex, entry):
+def compute_reveal_order(
+        maze_hex: list[str],
+        entry: tuple[int, int]
+) -> list[tuple[int, int]]:
     """
-    Compute the order in which maze cells should be revealed during animation.
-    Uses BFS from the entry point so cells ripple outward through corridors.
-    Wall passability is checked inline from maze_hex bits.
-    Any isolated or blocked cells not reachable by BFS are appended at the end.
-    Returns a list of (x, y) tuples in draw order.
+    Compute the reveal order of maze cells using BFS.
+
+    Cells are revealed outward from the entry point using a
+    breadth-first search. Only passable directions are followed
+    according to the wall bits encoded in each maze cell.
+    Any unreachable cells are appended at the end.
+
+    Args:
+        maze_hex: Hexadecimal representation of the maze grid.
+        entry: Entry cell coordinates (x, y).
+
+    Returns:
+        list[tuple[int, int]]: Ordered list of cell coordinates
+        (x, y) representing the reveal sequence.
     """
     rows = len(maze_hex)
     cols = max(len(line) for line in maze_hex)
@@ -75,11 +142,19 @@ def compute_reveal_order(maze_hex, entry):
     return order
 
 
-def compute_row_order(maze_hex):
+def compute_row_order(maze_hex: list[str]) -> list[tuple[int, int]]:
     """
-    Compute the reveal order row by row, top to bottom,
-    left to right within each row.
-    Returns a list of (x, y) tuples so the maze sweeps in from the top.
+    Compute the reveal order row by row.
+
+    Cells are revealed from top to bottom and left to right
+    within each row, creating a sweeping animation effect.
+
+    Args:
+        maze_hex: Hexadecimal representation of the maze grid.
+
+    Returns:
+        list[tuple[int, int]]: Ordered list of cell coordinates
+        (x, y) representing the reveal sequence.
     """
     rows = len(maze_hex)
     cols = max(len(line) for line in maze_hex)
@@ -91,12 +166,22 @@ def compute_row_order(maze_hex):
     return order
 
 
-def main():
+def main() -> None:
     """
-    Initialize the visualizer, open the MLX window, and start the event loop.
-    Loads maze.txt on startup and handles all key events through MLX hooks.
-    All mutable state is stored in the S dict which both hooks share via
-    closure.
+    Start the maze visualizer and run the MLX event loop.
+
+    The function loads the maze file, initializes rendering
+    state, creates the MLX window and image buffer, and
+    registers event hooks for animation updates and keyboard
+    interaction.
+
+    The following controls are available:
+        1: Regenerate the maze.
+        2: Toggle path visibility.
+        3: Cycle wall colors.
+        4 / Escape / q: Quit the program.
+        5: Switch animation mode.
+        6: Change background image.
     """
     try:
         maze_hex, entry, exit, path = read_maze_file(config.output_file)
@@ -111,9 +196,10 @@ def main():
     maze_w = cols * CELL_SIZE
     maze_h = rows * CELL_SIZE
 
-    bg_pixels, bg_w, bg_h = load_background_image(maze_w, maze_h)
+    bg_pixels, bg_w, bg_h = load_background_image(
+        maze_w, maze_h, BG_IMAGE_PATH)
 
-    S = {
+    S: MazeState = {
         "maze_hex":       maze_hex,
         "entry":          entry,
         "exit":          exit,
@@ -131,6 +217,8 @@ def main():
         "show_path":      True,
         "wall_color":     COLOR_WALL,
         "anim_mode":      0,
+        "tc":             0,
+        "bg_index":       0
     }
     S["tc"] = len(S["order"])
 
@@ -139,8 +227,9 @@ def main():
 
     total_w = maze_w
     total_h = maze_h + CONTROL_PANEL_HEIGHT
-    if maze_w < 420:
-        total_w = 419
+
+    if maze_w < 480:
+        total_w = 479
 
     win_ptr = mlx.mlx_new_window(mlx_ptr, total_w, total_h, "A-Maze-ing")
     img_ptr = mlx.mlx_new_image(mlx_ptr, total_w, total_h)
@@ -151,10 +240,18 @@ def main():
 
     hook_args = (mlx, mlx_ptr, win_ptr, img_ptr, total_w, total_h, maze_h)
 
-    def on_loop(param):
+    def on_loop(param: Any) -> int:
         """
-        Called every frame by MLX. Advances maze reveal or path animation
-        and redraws the image. Returns 0 immediately if nothing needs updating.
+        Update animation state each frame.
+
+        This function advances the maze reveal animation or the
+        path animation and redraws the scene when necessary.
+
+        Args:
+            param: Tuple containing MLX objects and window state.
+
+        Returns:
+            int: Always returns 0 as required by the MLX loop hook.
         """
         mlx_i, mlx_p, win, img, w, h, mh = param
 
@@ -197,15 +294,27 @@ def main():
             return 0
 
         mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
-        draw_control_panel(mlx_i, mlx_p, win, mh, S["anim_mode"])
+        draw_control_panel(mlx_i, mlx_p, win, mh)
         return 0
 
-    def on_key(key, param):
+    def on_key(key: int, param: Any) -> int:
         """
-        Handle key press events from MLX.
-        1 regenerates the maze, 2 toggles path visibility,
-        3 cycles wall color, 4 / Escape / q quits.
-        All changes are written into S so on_loop picks them up immediately.
+        Handle keyboard input events.
+
+        Supported keys:
+            1: Regenerate the maze.
+            2: Toggle path visibility.
+            3: Cycle wall color.
+            4 / Escape / q: Quit the application.
+            5: Switch animation mode.
+            6: Cycle background images.
+
+        Args:
+            key: Key code received from MLX.
+            param: Tuple containing MLX objects and window state.
+
+        Returns:
+            int: Always returns 0 as required by MLX.
         """
         mlx_i, mlx_p, win, img, w, h, mh = param
 
@@ -217,7 +326,8 @@ def main():
             new_cols = max(len(line) for line in new_hex)
             new_rows = len(new_hex)
             new_bg_pixels, new_bg_w, new_bg_h = load_background_image(
-                new_cols * CELL_SIZE, new_rows * CELL_SIZE
+                new_cols * CELL_SIZE, new_rows *
+                CELL_SIZE, BG_IMAGES[S["bg_index"]]
             )
 
             S["maze_hex"] = new_hex
@@ -253,7 +363,7 @@ def main():
                           S["order"], S["maze_hex"], S["entry"], S["exit"],
                           S["bg_pixels"], S["bg_w"], S["bg_h"])
                 mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
-                draw_control_panel(mlx_i, mlx_p, win, mh, S["anim_mode"])
+                draw_control_panel(mlx_i, mlx_p, win, mh)
 
         elif key == ord("3"):
             colors = [0x662E08, 0x08662A, 0x705904, 0x1090C7, 0x067328]
@@ -277,7 +387,7 @@ def main():
                 fill_rect(img_d, ox, oy, inner, inner, COLOR_EXIT,
                           bpp2, sl2, w, h)
             mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
-            draw_control_panel(mlx_i, mlx_p, win, mh, S["anim_mode"])
+            draw_control_panel(mlx_i, mlx_p, win, mh)
 
         elif key == ord("4") or key == 65307 or key == ord("q"):
             mlx_i.mlx_loop_exit(mlx_p)
@@ -296,10 +406,42 @@ def main():
             img_d, bpp2, sl2, _ = mlx_i.mlx_get_data_addr(img)
             clear_screen(img_d, w, h, bpp2, sl2)
             mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
+
+        elif key == ord("6"):
+            print(f"Change the image:{BG_IMAGES[S['bg_index']]} ", end="")
+            S["bg_index"] = (S["bg_index"] + 1) % len(BG_IMAGES)
+            print(f"to image:{BG_IMAGES[S['bg_index']]}")
+            S["bg_pixels"], S["bg_w"], S["bg_h"] = load_background_image(
+                w, mh, BG_IMAGES[S["bg_index"]])
+            draw_maze(mlx_i, mlx_p, img, w, h, mh, S["wall_color"],
+                      S["order"], S["maze_hex"], S["entry"], S["exit"],
+                      S["bg_pixels"], S["bg_w"], S["bg_h"])
+            if S["show_path"] and not S["path_animating"]:
+                img_d, bpp2, sl2, _ = mlx_i.mlx_get_data_addr(img)
+                max_prog = len(parse.parse_path(S["path"], S["entry"])) - 1
+                draw_path_animated(img_d, bpp2, sl2, w, h, max_prog,
+                                   S["path"], S["entry"])
+                inner = CELL_SIZE - WALL_THICKNESS * 2
+                ex = S["entry"][0] * CELL_SIZE + WALL_THICKNESS
+                ey = S["entry"][1] * CELL_SIZE + WALL_THICKNESS
+                ox = S["exit"][0] * CELL_SIZE + WALL_THICKNESS
+                oy = S["exit"][1] * CELL_SIZE + WALL_THICKNESS
+                fill_rect(img_d, ex, ey, inner, inner,
+                          COLOR_ENTRY, bpp2, sl2, w, h)
+                fill_rect(img_d, ox, oy, inner, inner,
+                          COLOR_EXIT, bpp2, sl2, w, h)
+            mlx_i.mlx_put_image_to_window(mlx_p, win, img, 0, 0)
+            draw_control_panel(mlx_i, mlx_p, win, mh)
+
         return 0
 
-    def on_close(param):
-        """Exit cleanly when the user clicks the window X button."""
+    def on_close(param: Any) -> None:
+        """
+        Exit the application when the window is closed.
+
+        Args:
+            param: Tuple containing MLX objects and window state.
+        """
         mlx_i, mlx_p, *_ = param
         mlx_i.mlx_loop_exit(mlx_p)
 
