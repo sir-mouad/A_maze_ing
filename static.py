@@ -3,12 +3,12 @@ WALL_THICKNESS = 1
 CONTROL_PANEL_HEIGHT = 40
 
 BG_STYLE = "image"
-BG_IMAGE_PATH = "../Downloads/maze-background.png"
-BG_IMAGES = ["../Downloads/maze-background.png",
-             "../Downloads/maze-background2.png",
-             "../Downloads/maze-background3.png",
-             "../Downloads/maze-background4.png",
-             "../Downloads/maze-background5.png"]
+BG_IMAGE_PATH = "./images/maze-background.png"
+BG_IMAGES = ["./images/maze-background.png",
+             "./images/maze-background2.png",
+             "./images/maze-background3.png",
+             "./images/maze-background4.png",
+             "./images/maze-background5.png"]
 
 COLOR_BACKGROUND = 0xE8B94A
 COLOR_WALL = 0x662E08
